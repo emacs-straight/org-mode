@@ -2725,6 +2725,60 @@ The MULTI-LANG package is either babel or polyglossia."
             (plist-put info prop (string-replace remove-str "" latex-header)))
         info))))
 
+;; Cleanup, safety checks, etc.
+(defun org-latex--pre-generate-checks (info)
+  "Get the INFO channel and check whether the settings are coherent.
+Fix duplicates, etc. in the package lists before actually generating
+the preamble.
+
+Return a clean version of the INFO channel."
+  (let ((multi-lang (plist-get info :latex-multi-lang))
+        (compiler (plist-get info :latex-compiler))
+        (default-packages (plist-get info :latex-default-packages)))
+    (when (equal multi-lang "fontspec")
+      (warn "Setting LATEX-MULTI_LANG to `t' instead of \"fontspec\".")
+      (setq info (plist-put info :latex-multi-lang t))
+      (setq multi-lang t))
+    (if multi-lang
+        (progn
+          (when (equal compiler "pdflatex")
+            (user-error "#+LATEX_MULTI_LANG can't be activated for %s" compiler))
+          ;; If we need to replace, replace
+          (if (org-latex--can-replace-fontspec info)
+              (progn
+                (setq info (plist-put info :latex-default-packages
+                                      (cl-substitute `("AUTO" ,multi-lang)
+                                                     '("" "fontspec")
+                                                     default-packages
+                                                     :test #'(lambda (e1 e2)
+                                                               (equal (cadr e1)
+                                                                      (cadr e2))))))
+                ;; Just in case it is where by user choice
+                (setq info (plist-put info :latex-packages
+                                      (cl-substitute `("AUTO" ,multi-lang)
+                                                     '("" "fontspec")
+                                                     (plist-get info :latex-packages)
+                                                     :test #'(lambda (e1 e2)
+                                                               (equal (cadr e1)
+                                                                      (cadr e2)))))))
+            ;; else add as the first default package if there are default packages
+            (progn
+              (if default-packages
+                  (setq info (plist-put info :latex-default-packages
+                                        (cl-concatenate #'list
+                                                        `("AUTO" ,multi-lang t)
+                                                        default-packages)))
+                ;; else set default package list to it.
+                (setq info (plist-put info :latex-default-packages
+                                      `(("AUTO" ,multi-lang t)))))))
+          ;; First clean the :latex-header section and then
+          ;; clean the :latex-header-extra section and return the new INFO
+          ;; channel.
+          (org-latex--cleanup-info-headers
+           (org-latex--cleanup-info-headers info :latex-header)
+           :latex-header-extra))
+      info)))
+
 ;; This function is currently used to replace \"%l\" with `org-export-language'.
 ;; In the future it should handle the other langauges too, as well as the generation
 ;; of correct BCP-47 compliant language codes.
@@ -2751,6 +2805,7 @@ specified in `org-latex-default-packages-alist' or
 `org-latex-packages-alist'."
 
   (org-latex--check-locale-config info) ;; before we start, make a sanity check.
+  (setq info (org-latex--pre-generate-checks info)) ;; clean up the INFO channel.
   (let* ((class (plist-get info :latex-class))
          (multi-lang (plist-get info :latex-multi-lang))
          (compiler (plist-get info :latex-compiler))
@@ -2775,44 +2830,6 @@ specified in `org-latex-default-packages-alist' or
 			            class-options header t nil 1)))
                                 nil)))
 	      (user-error "Unknown LaTeX class `%s'" class))))
-    ;; Just in case someone has legacy settings(!) from
-    ;; testing the feature/all-tex-fonts branch
-    (when (equal multi-lang "fontspec")
-      (warn "Setting LATEX-MULTI_LANG to `t' instead of \"fontspec\".")
-      (setq multi-lang t))
-    (when multi-lang
-      (when (equal compiler "pdflatex")
-        (user-error "#+LATEX_MULTI_LANG can't be activated for %s" compiler))
-      ;; If we need to replace, replace
-      (if (org-latex--can-replace-fontspec info)
-          (progn
-            (setq info (plist-put info :latex-default-packages
-                                  (cl-substitute `("AUTO" ,multi-lang)
-                                                 '("" "fontspec")
-                                                 (plist-get info :latex-default-packages)
-                                                 :test #'(lambda (e1 e2)
-                                                           (equal (cadr e1)
-                                                                  (cadr e2))))))
-            ;; Just in case it is where by user choice
-            (setq info (plist-put info :latex-packages
-                                  (cl-substitute `("AUTO" ,multi-lang)
-                                                 '("" "fontspec")
-                                                 (plist-get info :latex-packages)
-                                                 :test #'(lambda (e1 e2)
-                                                           (equal (cadr e1)
-                                                                  (cadr e2)))))))
-        ;; else add as the first default package if there are default packages
-        (progn
-          (if (plist-get info :latex-default-packages)
-                (setq info (plist-put info :latex-default-packages
-                                      (cl-concatenate #'list
-                                                      `("AUTO" ,multi-lang t)
-                                                      (plist-get info :latex-default-packages))))
-            ;; else set default package list to it.
-            (setq info (plist-put info :latex-default-packages
-                                  `(("AUTO" ,multi-lang t)))))))
-      (setq info (org-latex--cleanup-info-headers info :latex-header))
-      (setq info (org-latex--cleanup-info-headers info :latex-header-extra)))
     (org-latex-guess-polyglossia-language
      (org-latex-guess-babel-language
       (org-latex-guess-fontspec
