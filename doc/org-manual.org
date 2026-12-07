@@ -15705,6 +15705,38 @@ Note the following in the code above:
    =lualatex=.  The spaces may not be included in the system font
    names.
 
+**** Defining custom font families
+:PROPERTIES:
+:UNNUMBERED: t
+:END:
+
+In addition to fallback fonts, the =fontspec= package also allows you
+to define new custom font families in your document using the
+=\\newfontfamily\\...font{...}= font
+command[fn::Cf. [[https://latex3.github.io/fontspec/fontspec.pdf][the
+=fontspec= manual]] page 13.].
+
+To use this kind of font families in your document, you can add them
+to ~org-latex-fontspec-config~:
+
+#+BEGIN_SRC emacs-lisp
+(setq org-latex-fontspec-config '(("main" :font "Latin Modern Roman")
+                                  ("greek" :font "DejaVu Serif")))
+#+END_SRC
+
+You may add extra font features to you custom font family. However,
+fallback fonts are _not_ allowed here.
+To use this new font definition, embed the text in a LaTeX
+command. For example, using the previous definition, you could insert
+a short Greek text as:
+
+#+BEGIN_SRC org
+@@latex: {\greekfont\Huge@@
+ἓν οἶδα ὅτι οὐδὲν οἶδα
+@@latex:}@@
+#+END_SRC
+
+
 *** Controlling font setup for LuaLaTeX and XeLaTeX with =babel=
 #+cindex: multiple languages, fonts, babel, in @LaTeX{} export
 #+vindex: org-latex-babel-font-config

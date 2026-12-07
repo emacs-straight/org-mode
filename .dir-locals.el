@@ -13,10 +13,7 @@
               (org-footnote-auto-adjust . t)
               (org-footnote-auto-label . t)
               (org-footnote-define-inline . nil)
-              (org-footnote-section . "Footnotes")
+              ;; (org-footnote-section . "Footnotes")
               (org-hide-emphasis-markers . nil)))
  (python-mode . ((indent-tabs-mode . nil)))
  ("testing/lisp" . ((emacs-lisp-mode . ((elisp-flymake-byte-compile-load-path "./" "../../lisp/"))))))
-
-
-

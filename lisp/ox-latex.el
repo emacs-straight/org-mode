@@ -1684,8 +1684,13 @@ This configuration will be generated when using lualatex or xelatex.
 
 Each element is defined as
 \\(`font-name' . `font-plist')
- where `font-name' one of \"main\", \"sans\", \"mono\" or \"math\"
- and `font-plist' is a plist. The keys for this plist are
+  where `font-name' one of \"main\", \"sans\", \"mono\" or \"math\" to
+  generate a \"\\set...font{}[]\" command, or the name of non-standard
+  font you want to define. Non-standard font names should not be repeated
+  as noe fonts are defined with a \"\\newfontfamily{}[]\" command that
+  will generate a LaTeX error for duplicate names.
+  Cf. \(URL `https://latex3.github.io/fontspec/fontspec.pdf').
+and `font-plist' is a plist.  The keys for this plist are
   `:font':     font name for font installed in your system
   `:features': string or list of strings with font features (optional).
   `:fallback': an alist of (`script' . `mapping') to map _Emacs_ script names
@@ -2391,22 +2396,29 @@ If COMPILER is \"xelatex\", omit fallback font detection."
         (when-let* ((ffamily (car fpair))
                     (fplist  (cdr fpair))
                     (ffont (plist-get fplist :font)))
-          (insert (format "\\set%sfont{%s}" ffamily ffont))
-          ;; add the features
-          (let ((ffeatures (or (plist-get fplist :features)
-                               (plist-get fplist :props))))
-            (when (stringp ffeatures)
-              (setq ffeatures (list ffeatures))) ;; needs to be a list to concat a possible fallback
-            ;; (message "--> ffeatures: %s" ffeatures)
-            (when-let* ((fallback-fn (alist-get ffamily fallback-alist nil nil #'string=))
-                        (fallback-test (member fallback-fn fallback-found)) ;; nil if not found -> don't add to ffeatures
-                        (fallback-spec (format "RawFeature={fallback=%s}" fallback-fn)))
-              ;; Add the fallback font spec
-              (setq ffeatures (cl-concatenate #'list ffeatures (list fallback-spec))))
-            ;; (message "ffeatures %s" ffeatures)
-            (when ffeatures
-              (insert (org-latex--mk-options ffeatures))))
-          (insert "\n")))
+          ;; fonts that are considered 'standard' and use the set..font command
+          (let ((ffstandard (member ffamily '("main" "sans" "mono" "math"
+                                              "CJKmain" "CJKsans" "CJKmono"))))
+            (if ffstandard
+                (insert (format "\\set%sfont{%s}" ffamily ffont))
+              (insert (format "\\newfontfamily\\%sfont{%s}" ffamily ffont)))
+            ;; add the features
+            (let ((ffeatures (or (plist-get fplist :features)
+                                 (plist-get fplist :props))))
+              (when (stringp ffeatures) ;; needs to be a list to concat a possible fallback
+                (setq ffeatures (list ffeatures)))
+              ;; (message "--> ffeatures: %s" ffeatures)
+              (when-let* ((fallback-fn (alist-get ffamily fallback-alist nil nil #'string=))
+                          ;; nil or if not a standard font or no fallbacks => don't add to
+                          ;; ffeatures
+                          (fallback-test (and ffstandard (member fallback-fn fallback-found)))
+                          (fallback-spec (format "RawFeature={fallback=%s}" fallback-fn)))
+                ;; Add the fallback font spec
+                (setq ffeatures (cl-concatenate #'list ffeatures (list fallback-spec))))
+              ;; (message "ffeatures %s" ffeatures)
+              (when ffeatures
+                (insert (org-latex--mk-options ffeatures))))
+            (insert "\n"))))
       ;; fixme: ponder the possibility of also using \\defaultfontfeatures+{} in the future
       (when fontspec-defaults
         (insert (format "\\defaultfontfeatures{%s}\n" fontspec-defaults)))

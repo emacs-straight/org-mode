@@ -657,6 +657,33 @@ And my emojis too, 😀
    (should (search-forward "\\setmainfont{FreeSerif}[RawFeature={fallback=" nil t))
    (should (search-forward "\\setsansfont{FreeSans}" nil t)))))
 
+(ert-deftest test-ox-latex/lualatex-fontspec-nondefault ()
+  "Test defining new font families."
+  (let ((org-latex-compiler "lualatex")
+        (org-latex-fontspec-config '(("main" :font "FreeSerif")
+                                     ("greek" :font "DejaVu Serif"))))
+  (org-test-with-exported-text
+   'latex
+   "Org document
+* Objective
+
+This is just a stupid test to check non-standard font definitions.
+\\begingroup
+\\greekfont
+ἓν οἶδα ὅτι οὐδὲν οἶδα
+\\endgroup
+
+or
+
+scio me nihil scire
+"
+   ;; (message "lualatex-fontspec-nondefault: %s" (buffer-string))
+   (goto-char (point-min))
+   (search-forward "\\usepackage{fontspec}" nil t)
+   (search-forward "\\setmainfont{FreeSerif}" nil t)
+   (search-forward "\\newfontfamily\\greekfont{DejaVu Serif}" nil t))))
+
+
 (ert-deftest test-ox-latex/lualatex-fontspec-latex-header-not-lost ()
   "Test that org-latex-fontspec-config is recognised for lualatex.
 
