@@ -2801,10 +2801,37 @@ Replace \"%l\" with export language and return metadata.
 Return nil when LANGUAGE or LATEX_DOC_METADATA are not defined."
 
   (let ((metadata (plist-get info :latex-doc-metadata))
-        (def-lang (plist-get info :language))) ;; This should not be nil, but who knows...
+        ;; This should not be nil, but who knows...
+        (def-lang (plist-get info :language))) 
     (and metadata def-lang
          (string-replace "%l" def-lang metadata))))
 
+(defun org-latex--generate-class-template (info snippet?)
+  "Return the class part of the LaTeX template from INFO.
+INFO is communication chanel as a PLIST.
+When SNIPPET? is non-nil, only include class and options.
+
+Generates a class template as expected by `org-splice-latex-header'."
+  (let* ((class (plist-get info :latex-class))
+         (header (nth 1 (assoc class (plist-get info :latex-classes))))
+         (class-options (org-latex--mk-options (plist-get info :latex-class-options)))
+         (doc-metadata (org-latex--make-doc-metadata info)))
+    (if (stringp header)
+	(mapconcat #'org-element-normalize-string
+		   (list
+                    (and (not snippet?)
+                         doc-metadata
+                         (format "\\DocumentMetadata{%s}"
+                                 doc-metadata))
+                    (and (not snippet?)
+                         (plist-get info :latex-class-pre))
+		    (if (or (not class-options)
+                            (string-empty-p class-options)) header
+		      (replace-regexp-in-string
+		       "^[ \t]*\\\\documentclass\\(\\(\\[[^]]*\\]\\)?\\)"
+		       class-options header t nil 1)))
+                   nil)
+      (user-error "Unknown LaTeX class `%s'" class))))
 
 ;;;###autoload
 (defun org-latex-make-preamble (info &optional template snippet?)
@@ -2816,32 +2843,13 @@ non-nil, only includes packages relevant to image generation, as
 specified in `org-latex-default-packages-alist' or
 `org-latex-packages-alist'."
 
-  (org-latex--check-locale-config info) ;; before we start, make a sanity check.
-  (setq info (org-latex--pre-generate-checks info)) ;; clean up the INFO channel.
-  (let* ((class (plist-get info :latex-class))
-         (multi-lang (plist-get info :latex-multi-lang))
-         (compiler (plist-get info :latex-compiler))
-         (doc-metadata (org-latex--make-doc-metadata info))
-	 (class-template
-	  (or template
-	      (let* ((class-options (org-latex--mk-options (plist-get info :latex-class-options)))
-		     (header (nth 1 (assoc class (plist-get info :latex-classes)))))
-		(and (stringp header)
-	             (mapconcat #'org-element-normalize-string
-		                (list
-                                 (and (not snippet?)
-                                      doc-metadata
-                                      (format "\\DocumentMetadata{%s}"
-                                              doc-metadata))
-                                 (and (not snippet?)
-                                      (plist-get info :latex-class-pre))
-		                 (if (or (not class-options)
-                                         (string-empty-p class-options)) header
-		                   (replace-regexp-in-string
-			            "^[ \t]*\\\\documentclass\\(\\(\\[[^]]*\\]\\)?\\)"
-			            class-options header t nil 1)))
-                                nil)))
-	      (user-error "Unknown LaTeX class `%s'" class))))
+  ;; before we start, make a sanity check.
+  (org-latex--check-locale-config info)
+  ;; clean up the INFO channel.
+  (setq info (org-latex--pre-generate-checks info))
+  ;; Generate the class template
+  (let ((class-template (or template
+                            (org-latex--generate-class-template info snippet?))))
     (org-latex-guess-polyglossia-language
      (org-latex-guess-babel-language
       (org-latex-guess-fontspec
@@ -2859,7 +2867,6 @@ specified in `org-latex-default-packages-alist' or
                            (and (not snippet?)
                                 (plist-get info :latex-use-sans)
                                 "\\renewcommand*\\familydefault{\\sfdefault}"))
-
 		     ""))))
        info)
       info)
