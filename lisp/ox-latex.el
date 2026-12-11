@@ -2747,10 +2747,10 @@ Return a clean version of the INFO channel."
   (let ((multi-lang (plist-get info :latex-multi-lang))
         (compiler (plist-get info :latex-compiler))
         (default-packages (plist-get info :latex-default-packages)))
-    (when (equal multi-lang "fontspec")
-      (warn "Setting LATEX-MULTI_LANG to `t' instead of \"fontspec\".")
-      (setq info (plist-put info :latex-multi-lang t))
-      (setq multi-lang t))
+    ;; (when (equal multi-lang "fontspec")
+    ;;   (warn "Setting LATEX-MULTI_LANG to `t' instead of \"fontspec\".")
+    ;;   (setq info (plist-put info :latex-multi-lang t))
+    ;;   (setq multi-lang t))
     (if multi-lang
         (progn
           (when (equal compiler "pdflatex")
@@ -2791,20 +2791,38 @@ Return a clean version of the INFO channel."
            :latex-header-extra))
       info)))
 
-;; This function is currently used to replace \"%l\" with `org-export-language'.
-;; In the future it should handle the other langauges too, as well as the generation
-;; of correct BCP-47 compliant language codes.
+(defun org-latex--preamble-sanity-checks (preamble info)
+  "Perform last sanity checks before you deliver the LaTeX preamble.
+PREAMBLE is the generated LaTeX preamble and INFO is the communications
+channel.
+Return the unmodified PREAMBLE if OK, else generate a `user-error'."
+  (let ((compiler (plist-get info :latex-compiler)))
+    (cond ((equal compiler "pdflatex")
+           (when (string-match-p "\\\\usepackage[^{]*{polyglossia}" preamble)
+             (user-error "%s doesn't process polyglossia!" compiler)))
+          (t
+           (when (string-match-p "\\\\usepackage[^{]*{fontenc}" preamble)
+             (user-error "Don't use fontenc with %s; use fontspec instead." compiler))
+           (when (and (string-match-p "\\\\usepackage[^{]*{polyglossia}" preamble)
+                      (string-match-p "\\\\usepackage[^{]*{babel}" preamble))
+             (user-error "Can't use babel and polyglossia together!"))))
+    ;; Everything OK :-)
+    preamble))
+
 (defun org-latex--make-doc-metadata (info)
   "Get metadata and export language from INFO channel.
 Replace \"%l\" with export language and return metadata.
 
 Return nil when LANGUAGE or LATEX_DOC_METADATA are not defined."
 
+  ;; NOTE: In the future it should handle the other langauges too,
+  ;; as well as the generation of correct BCP-47 compliant
+  ;; language codes.
   (let ((metadata (plist-get info :latex-doc-metadata))
-        ;; This should not be nil, but who knows...
         (def-lang (plist-get info :language))) 
     (and metadata def-lang
-         (string-replace "%l" def-lang metadata))))
+         (format "\\DocumentMetadata{%s}"
+                 (string-replace "%l" def-lang metadata)))))
 
 (defun org-latex--generate-class-template (info snippet?)
   "Return the class part of the LaTeX template from INFO.
@@ -2820,9 +2838,7 @@ Generates a class template as expected by `org-splice-latex-header'."
 	(mapconcat #'org-element-normalize-string
 		   (list
                     (and (not snippet?)
-                         doc-metadata
-                         (format "\\DocumentMetadata{%s}"
-                                 doc-metadata))
+                         doc-metadata)
                     (and (not snippet?)
                          (plist-get info :latex-class-pre))
 		    (if (or (not class-options)
@@ -2850,24 +2866,26 @@ specified in `org-latex-default-packages-alist' or
   ;; Generate the class template
   (let ((class-template (or template
                             (org-latex--generate-class-template info snippet?))))
-    (org-latex-guess-polyglossia-language
-     (org-latex-guess-babel-language
-      (org-latex-guess-fontspec
-       (org-latex-guess-inputenc
-        (org-element-normalize-string
-	 (org-splice-latex-header
-	  class-template
-	  (org-latex--remove-packages (plist-get info :latex-default-packages) info)
-	  (org-latex--remove-packages (plist-get info :latex-packages) info)
-	  snippet?
-	  (mapconcat #'org-element-normalize-string
-		     (list (plist-get info :latex-header)
-			   (and (not snippet?)
-			        (plist-get info :latex-header-extra))
-                           (and (not snippet?)
-                                (plist-get info :latex-use-sans)
-                                "\\renewcommand*\\familydefault{\\sfdefault}"))
-		     ""))))
+    (org-latex--preamble-sanity-checks
+     (org-latex-guess-polyglossia-language
+      (org-latex-guess-babel-language
+       (org-latex-guess-fontspec
+        (org-latex-guess-inputenc
+         (org-element-normalize-string
+	  (org-splice-latex-header
+	   class-template
+	   (org-latex--remove-packages (plist-get info :latex-default-packages) info)
+	   (org-latex--remove-packages (plist-get info :latex-packages) info)
+	   snippet?
+	   (mapconcat #'org-element-normalize-string
+		      (list (plist-get info :latex-header)
+			    (and (not snippet?)
+			         (plist-get info :latex-header-extra))
+                            (and (not snippet?)
+                                 (plist-get info :latex-use-sans)
+                                 "\\renewcommand*\\familydefault{\\sfdefault}"))
+		      ""))))
+        info)
        info)
       info)
      info)))
