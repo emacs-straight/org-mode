@@ -2217,23 +2217,22 @@ Return the new header."
 	(replace-match
 	 (concat "\\usepackage{polyglossia}\n"
 		 (mapconcat
-		  #'(lambda (l)
+		  #'(lambda (lang)
 		      (let* ((plist (cdr
-				     (assoc language org-latex-language-alist)))
+				     (assoc lang org-latex-language-alist)))
 			     (polyglossia-variant (plist-get plist :polyglossia-variant))
 			     (polyglossia-lang (plist-get plist :polyglossia))
-			     (l (if (equal l language)
-				    polyglossia-lang
-				  l)))
-		        (format (if main-language-set (format "\\setotherlanguage{%s}\n" l)
-				  (setq main-language-set t)
-				  "\\setmainlanguage%s{%s}\n")
-			        (if polyglossia-variant
-				    (format "[variant=%s]" polyglossia-variant)
-				  "")
-			        l)))
+			     (lang (or polyglossia-lang lang))
+                             (main-other (or (and main-language-set "other") "main")))
+                        (progn
+                          (setq main-language-set t)
+		          (concat "\\set" main-other "language"
+			          (and polyglossia-variant
+				       (format "[variant=%s]" polyglossia-variant))
+				  (format "{%s}\n" lang)))))
 		  languages
-		  ""))
+		  "")
+                 )
 	 t t header 0)))))
 ;;;
 (defun org-latex--set-polyglossia-lang (lang info)
@@ -2819,7 +2818,7 @@ Return nil when LANGUAGE or LATEX_DOC_METADATA are not defined."
   ;; as well as the generation of correct BCP-47 compliant
   ;; language codes.
   (let ((metadata (plist-get info :latex-doc-metadata))
-        (def-lang (plist-get info :language))) 
+        (def-lang (plist-get info :language)))
     (and metadata def-lang
          (format "\\DocumentMetadata{%s}"
                  (string-replace "%l" def-lang metadata)))))

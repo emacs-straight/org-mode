@@ -553,6 +553,27 @@ How do you do?
        (should (search-forward "\\usepackage[utf8]{inputenc} \\usepackage[french, english]{babel}")))
      (kill-buffer export-buffer))))
 
+(ert-deftest test-ox-latex/polyglossia-legacy ()
+  "Test polygloccia legacy configurations."
+
+  (org-test-with-exported-text
+   'latex
+   "#+latex_compiler: lualatex
+#+latex_header: \\usepackage[es-mx,AUTO,french]{polyglossia}
+#+language: en-gb
+
+* Testing legacy polyglossia
+
+Hi, this is a test for the legacy polyglossia configuration noone ever did.
+The mix of Org and polyglossia-native languages is intentional.
+AUTO is where I want it to be ;)
+"
+   ;; (message "polyglossia-legacy: %s" (buffer-string))
+   (goto-char (point-min))
+   (should (search-forward "\\usepackage{polyglossia}" nil t))
+   (should (search-forward "\\setmainlanguage{french}" nil t))
+   (should (search-forward "\\setotherlanguage[variant=uk]{english}" nil t))
+   (should (search-forward "\\setotherlanguage[variant=mexican]{spanish}" nil t))))
 
 (ert-deftest test-ox-latex/pdf-metadata ()
   "Test that DocumentMetadata are inserted *before* LATEX_CLASS_PRE and
